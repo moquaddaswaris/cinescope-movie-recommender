@@ -1,0 +1,24 @@
+# Dependencies & Environments
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Build Outputs
+frontend/.next/
+frontend/out/
+frontend/build/
+
+# Environment Variables
+.env
+.env.*
+!.env.example
+
+# Datasets & Trained Models
+backend/data/
+backend/models/
+
+# OS & Logs
+.DS_Store
+*.log
