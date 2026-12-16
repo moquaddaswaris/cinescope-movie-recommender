@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist_Mono, Google_Sans_Flex } from "next/font/google";
+import { API_BASE_URL } from "@/lib/constants";
 import "./globals.css";
 
 const googleSansFlex = Google_Sans_Flex({
@@ -13,9 +14,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Cinescope | Movie Recommendations",
+  title: "Cinescope — Film Discovery & Similar Movies",
   description:
-    "Discover movies you'll love with personalized recommendations powered by machine learning.",
+    "Look up a film you loved and explore ten kindred recommendations from 30,000+ cinema releases.",
 };
 
 export default function RootLayout({
@@ -28,7 +29,11 @@ export default function RootLayout({
       lang="en"
       className={`${googleSansFlex.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-background text-foreground">
+      <head>
+        <link rel="preconnect" href="https://image.tmdb.org" />
+        <link rel="preconnect" href={API_BASE_URL} />
+      </head>
+      <body className="min-h-full flex flex-col bg-background text-foreground selection:bg-primary/30 selection:text-foreground">
         {children}
       </body>
     </html>

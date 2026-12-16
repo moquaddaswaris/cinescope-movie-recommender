@@ -8,7 +8,7 @@ os.environ.setdefault("MKL_NUM_THREADS", "1")
 from contextlib import asynccontextmanager
 import logging
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import CORS_ORIGINS, MODEL_PATH
@@ -70,12 +70,14 @@ def health_check() -> HealthResponse:
 
 @app.get("/movies/search", response_model=SearchResponse)
 def search_movies(
+    response: Response,
     q: str = Query(..., min_length=1, max_length=100, description="Partial movie title"),
     limit: int = Query(8, ge=1, le=20),
 ) -> SearchResponse:
     if not recommender.is_loaded:
         raise HTTPException(status_code=503, detail="Recommendation model is still loading")
 
+    response.headers["Cache-Control"] = "public, max-age=300"
     results = recommender.search_movies(q, limit=limit)
     return SearchResponse(query=q.strip(), results=results)
 
@@ -99,13 +101,20 @@ def recommend_post(request: RecommendRequest) -> RecommendResponse:
 
 @app.get("/recommend", response_model=RecommendResponse)
 def recommend_get(
+    response: Response,
     title: str = Query(..., min_length=1, max_length=200),
     limit: int = Query(10, ge=1, le=20),
+    movie_id: int | None = Query(None),
 ) -> RecommendResponse:
     if not recommender.is_loaded:
         raise HTTPException(status_code=503, detail="Recommendation model is still loading")
 
-    matched_movie, recommendations = recommender.recommend(title, limit=limit)
+    response.headers["Cache-Control"] = "public, max-age=300"
+    matched_movie, recommendations = recommender.recommend(
+        title,
+        limit=limit,
+        movie_id=movie_id,
+    )
     return RecommendResponse(
         query=title.strip(),
         matched_movie=matched_movie,

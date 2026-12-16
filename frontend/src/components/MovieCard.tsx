@@ -1,5 +1,6 @@
 import { Star } from "lucide-react";
 import MoviePoster from "./MoviePoster";
+import { prefetchRecommendations } from "@/lib/api";
 import type { Movie } from "@/types/movie";
 
 type MovieCardProps = {
@@ -9,51 +10,55 @@ type MovieCardProps = {
 
 export default function MovieCard({ movie, onClick }: MovieCardProps) {
   const matchPercent = Math.round(movie.similarity * 100);
+  const year = movie.release_date ? movie.release_date.slice(0, 4) : "";
+  const primaryGenre = movie.genres
+    ? movie.genres.split(",")[0]?.trim()
+    : "";
 
   return (
     <button
       type="button"
       onClick={() => onClick(movie)}
-      className="group relative flex h-full w-full flex-col overflow-hidden rounded-xl border border-white/10 bg-white/5 text-left transition-all duration-300 hover:-translate-y-1.5 hover:border-red-500/50 hover:shadow-2xl hover:shadow-red-950/30"
+      onMouseEnter={() => prefetchRecommendations(movie.title, movie.id)}
+      className="hc-border group flex h-full w-full flex-col overflow-hidden rounded-lg border border-border bg-card text-left transition-colors duration-150 hover:border-foreground/35 hover:bg-card-hover"
     >
-      <div className="relative aspect-[2/3] w-full overflow-hidden bg-gradient-to-br from-gray-800 to-gray-950">
+      <div className="relative aspect-[2/3] w-full overflow-hidden bg-secondary">
         <MoviePoster
           posterPath={movie.poster_path}
           title={movie.title}
           sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
-          className="object-cover transition-transform duration-500 group-hover:scale-105"
+          className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
         />
 
-        <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent opacity-80" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-linear-to-b from-black/70 to-transparent" />
 
         {matchPercent > 0 && (
-          <div className="absolute left-3 top-3 rounded-md bg-red-600/90 px-2 py-1 text-xs font-semibold text-white backdrop-blur-md">
-            {matchPercent}% match
-          </div>
+          <span className="absolute left-2.5 top-2.5 rounded bg-primary px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-white">
+            {matchPercent}%
+          </span>
         )}
 
-        <div className="absolute right-3 top-3 flex items-center gap-1 rounded-md bg-black/75 px-2 py-1 text-xs font-medium text-yellow-400 backdrop-blur-md">
-          <Star size={13} fill="currentColor" aria-hidden="true" />
+        <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded bg-black/80 px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-accent">
+          <Star size={11} fill="currentColor" aria-hidden="true" />
           <span>
-            {movie.vote_average > 0 ? movie.vote_average.toFixed(1) : "N/A"}
+            {movie.vote_average > 0 ? movie.vote_average.toFixed(1) : "—"}
           </span>
-        </div>
-
-        <div className="absolute inset-x-0 bottom-0 translate-y-full bg-gradient-to-t from-black/95 to-transparent px-4 pb-4 pt-10 transition-transform duration-300 group-hover:translate-y-0">
-          <span className="text-sm font-medium text-white">
-            View details →
-          </span>
-        </div>
+        </span>
       </div>
 
-      <div className="flex flex-1 flex-col justify-between p-4">
-        <h3 className="line-clamp-2 text-base font-semibold leading-6 text-white transition-colors group-hover:text-red-400">
+      <div className="flex flex-1 flex-col justify-between gap-2 p-3.5">
+        <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-foreground transition-colors group-hover:text-white sm:text-[15px]">
           {movie.title}
         </h3>
 
-        <p className="mt-2 line-clamp-1 text-xs font-medium text-red-400">
-          {movie.release_date ? movie.release_date.slice(0, 4) : "Movie"}
-        </p>
+        <div className="flex items-center justify-between gap-2 font-mono text-xs text-muted tabular-nums">
+          <span>{year || "Film"}</span>
+          {primaryGenre && (
+            <span className="truncate font-sans text-[11px] text-muted">
+              {primaryGenre}
+            </span>
+          )}
+        </div>
       </div>
     </button>
   );

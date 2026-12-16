@@ -11,41 +11,32 @@ import pandas as pd
 logger = logging.getLogger(__name__)
 
 
-def _safe_str(value: Any) -> str:
-    if value is None or (isinstance(value, float) and np.isnan(value)):
-        return ""
-    return str(value)
-
-
-def _safe_float(value: Any) -> float:
-    if value is None or value == "":
-        return 0.0
-    try:
-        num = float(value)
-        return 0.0 if np.isnan(num) else num
-    except (TypeError, ValueError):
-        return 0.0
-
-
 class MovieRecommender:
     """Content-based movie recommender backed by TF-IDF vectors and NearestNeighbors."""
 
     def __init__(self, model_path: Path) -> None:
         self.model_path = model_path
-        self.movies: pd.DataFrame | None = None
+        self._num_movies: int = 0
         self.vectors = None
         self.model = None
+        self._ids: list[int] = []
+        self._titles: list[str] = []
+        self._overviews: list[str] = []
+        self._genres: list[str] = []
+        self._posters: list[str] = []
+        self._votes: list[float] = []
+        self._release_dates: list[str] = []
         self._id_to_pos: dict[int, int] = {}
         self._title_to_pos: dict[str, int] = {}
         self._search_entries: list[tuple[int, str]] = []
 
     @property
     def is_loaded(self) -> bool:
-        return self.movies is not None and self.vectors is not None and self.model is not None
+        return self._num_movies > 0 and self.vectors is not None and self.model is not None
 
     @property
     def total_movies(self) -> int:
-        return len(self.movies) if self.movies is not None else 0
+        return self._num_movies
 
     def load(self) -> None:
         if not self.model_path.exists():
@@ -65,34 +56,45 @@ class MovieRecommender:
 
         movies = movies.reset_index(drop=True)
 
-        self.movies = movies
         self.vectors = model_data["vectors"]
         self.model = model_data["model"]
 
-        self._build_indexes()
-        logger.info("Model ready with %d movies", len(self.movies))
+        self._build_indexes(movies)
+        logger.info("Model ready with %d movies", self._num_movies)
 
-    def _build_indexes(self) -> None:
-        assert self.movies is not None
-
-        ids = pd.to_numeric(self.movies["id"], errors="coerce").fillna(-1).astype(int)
-        titles = self.movies["title"].fillna("").astype(str)
+    def _build_indexes(self, movies: pd.DataFrame) -> None:
+        ids = pd.to_numeric(movies["id"], errors="coerce").fillna(-1).astype(int)
+        titles = movies["title"].fillna("").astype(str)
         titles_stripped = titles.str.strip()
         titles_lower = titles_stripped.str.lower()
-        votes = pd.to_numeric(self.movies["vote_average"], errors="coerce").fillna(0.0)
-        has_poster = self.movies["poster_path"].fillna("").astype(str).str.len() > 0
-        has_overview = self.movies["overview"].fillna("").astype(str).str.len() > 0
+        votes = pd.to_numeric(movies["vote_average"], errors="coerce").fillna(0.0)
+        overviews = movies["overview"].fillna("").astype(str).str.strip()
+        genres = movies["genres"].fillna("").astype(str).str.strip()
+        posters = movies["poster_path"].fillna("").astype(str).str.strip()
+        release_dates = movies["release_date"].fillna("").astype(str).str.strip()
+
+        self._ids = ids.tolist()
+        self._titles = titles_stripped.tolist()
+        self._overviews = overviews.tolist()
+        self._genres = genres.tolist()
+        self._posters = posters.tolist()
+        self._votes = [round(float(v), 1) for v in votes.tolist()]
+        self._release_dates = release_dates.tolist()
+        self._num_movies = len(self._titles)
+
+        has_poster = posters.str.len() > 0
+        has_overview = overviews.str.len() > 0
 
         self._id_to_pos = {
-            int(movie_id): pos
-            for pos, movie_id in enumerate(ids.tolist())
+            movie_id: pos
+            for pos, movie_id in enumerate(self._ids)
             if movie_id >= 0
         }
 
         # Rank rows so duplicate titles resolve to the best-known movie (poster + overview + rating)
         rank_df = pd.DataFrame(
             {
-                "pos": np.arange(len(self.movies), dtype=np.int32),
+                "pos": np.arange(self._num_movies, dtype=np.int32),
                 "title_lower": titles_lower,
                 "has_poster": has_poster.astype(np.int8),
                 "has_overview": has_overview.astype(np.int8),
@@ -115,16 +117,14 @@ class MovieRecommender:
         )
 
     def _row_to_summary(self, pos: int) -> dict[str, Any]:
-        assert self.movies is not None
-        movie = self.movies.iloc[pos]
         return {
-            "id": int(_safe_float(movie["id"])),
-            "title": _safe_str(movie["title"]).strip(),
-            "overview": _safe_str(movie["overview"]).strip(),
-            "genres": _safe_str(movie["genres"]).strip(),
-            "poster_path": _safe_str(movie["poster_path"]).strip(),
-            "vote_average": round(_safe_float(movie["vote_average"]), 1),
-            "release_date": _safe_str(movie["release_date"]).strip(),
+            "id": self._ids[pos],
+            "title": self._titles[pos],
+            "overview": self._overviews[pos],
+            "genres": self._genres[pos],
+            "poster_path": self._posters[pos],
+            "vote_average": self._votes[pos],
+            "release_date": self._release_dates[pos],
         }
 
     def search_movies(self, query: str, limit: int = 8) -> list[dict[str, Any]]:
@@ -138,14 +138,13 @@ class MovieRecommender:
         prefix_positions: list[int] = []
         substring_positions: list[int] = []
         seen_keys: set[tuple[str, str]] = set()
-        assert self.movies is not None
-        release_col = self.movies["release_date"]
+        release_dates = self._release_dates
 
         for pos, title_lower in self._search_entries:
             if q not in title_lower:
                 continue
 
-            year = _safe_str(release_col.iloc[pos])[:4]
+            year = release_dates[pos][:4]
             dedup_key = (title_lower, year)
             if dedup_key in seen_keys:
                 continue
@@ -191,7 +190,6 @@ class MovieRecommender:
         if not self.is_loaded:
             raise RuntimeError("Recommendation model is not loaded")
 
-        assert self.movies is not None
         assert self.vectors is not None
         assert self.model is not None
 
@@ -203,7 +201,7 @@ class MovieRecommender:
         matched_id = matched_movie["id"]
         matched_title_lower = matched_movie["title"].lower()
 
-        n_neighbors = min(limit + 10, len(self.movies))
+        n_neighbors = min(limit + 10, self._num_movies)
         distances, indices = self.model.kneighbors(
             self.vectors[pos],
             n_neighbors=n_neighbors,

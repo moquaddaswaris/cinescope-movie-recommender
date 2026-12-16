@@ -1,24 +1,24 @@
 @import "tailwindcss";
 
 :root {
-  --background: #0b0b0f;
-  --foreground: #f5f5f5;
+  color-scheme: dark;
 
-  --primary: #e50914;
-  --primary-dark: #b20710;
+  --background: #0a0a0d;
+  --foreground: #ede9e0;
 
-  --secondary: #18181f;
+  --primary: #dc2626;
+  --primary-dark: #b91c1c;
 
-  --accent: #f5c518;
-  --accent-light: #ffe27a;
+  --secondary: #131318;
+  --accent: #eab308;
+  --accent-light: #fde047;
 
-  --card: #15151c;
-  --card-hover: #202027;
+  --card: #131318;
+  --card-hover: #1b1b22;
 
-  --muted: #a1a1aa;
-  --border: #2a2a33;
-
-  --dark: #08080b;
+  --muted: #a39e93;
+  --border: #2e2d36;
+  --dark: #070709;
 }
 
 @theme {
@@ -42,13 +42,85 @@ html {
   scroll-behavior: smooth;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-google-sans-flex), sans-serif;
+  font-family: var(--font-google-sans-flex), system-ui, sans-serif;
 }
 
-:where(a, button, input):focus-visible {
-  outline: 2px solid var(--primary);
+input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+:where(a, button, input, select):focus-visible {
+  outline: 2px solid #f5f2eb;
   outline-offset: 2px;
+}
+
+.search-field-shell:has(input:focus-visible) {
+  outline: 2px solid #f5f2eb;
+  outline-offset: 2px;
+}
+
+.search-field-shell input:focus-visible {
+  outline: none;
+}
+
+/* Visually hidden utility that reveals on focus (for skip links) */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Instant toggle without remounting or re-decoding posters */
+.cached-view.is-hidden {
+  display: none;
+}
+
+@supports (content-visibility: hidden) {
+  .cached-view.is-hidden {
+    display: block;
+    content-visibility: hidden;
+    height: 0;
+    overflow: hidden;
+  }
+}
+
+/* Defer layout/paint for off-screen recommendation cards */
+.movie-grid-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 24rem;
+}
+
+@media (forced-colors: active) {
+  :where(a, button, input, select):focus-visible,
+  .search-field-shell:has(input:focus-visible) {
+    outline: 3px solid Highlight;
+  }
+
+  .hc-border {
+    border: 1px solid CanvasText;
+  }
 }
