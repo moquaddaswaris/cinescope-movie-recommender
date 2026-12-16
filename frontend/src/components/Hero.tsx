@@ -217,7 +217,7 @@ export default function Hero({
         <div className="absolute inset-x-0 bottom-0 h-44 bg-linear-to-t from-background to-transparent" />
       </div>
 
-      <div className="relative z-10 mx-auto max-w-7xl px-5 py-16 sm:px-8 sm:py-24 lg:px-12 lg:py-28">
+      <div className="relative z-10 mx-auto max-w-7xl px-5 py-10 sm:px-8 sm:py-12 lg:px-12 lg:py-14">
         <div className="max-w-3xl">
           <p className="font-mono text-xs uppercase tracking-[0.2em] text-muted">
             Film Discovery Catalog · 30,000+ Releases
