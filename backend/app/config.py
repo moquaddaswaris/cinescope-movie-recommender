@@ -8,9 +8,15 @@ load_dotenv(BASE_DIR / ".env")
 
 
 def _resolve_model_path() -> Path:
-    raw = os.getenv("MODEL_PATH", "models/recommendation_model.pkl")
-    candidate = Path(raw)
-    return candidate if candidate.is_absolute() else BASE_DIR / candidate
+    raw = os.getenv("MODEL_PATH", "").strip()
+    if raw:
+        candidate = Path(raw)
+        return candidate if candidate.is_absolute() else BASE_DIR / candidate
+
+    full_path = BASE_DIR / "models" / "recommendation_model.pkl"
+    if full_path.exists():
+        return full_path
+    return BASE_DIR / "models" / "recommendation_model_lite.pkl"
 
 
 def _parse_cors_origins() -> list[str]:

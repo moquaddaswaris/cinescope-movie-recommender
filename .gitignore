@@ -17,7 +17,8 @@ frontend/build/
 
 # Datasets & Trained Models
 backend/data/
-backend/models/
+backend/models/*
+!backend/models/recommendation_model_lite.pkl
 
 # OS & Logs
 .DS_Store

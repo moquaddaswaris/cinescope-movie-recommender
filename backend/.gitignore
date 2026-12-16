@@ -8,4 +8,5 @@ venv/
 .pytest_cache/
 
 data/
-models/
+models/*
+!models/recommendation_model_lite.pkl

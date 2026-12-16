@@ -1,3 +1,10 @@
+import os
+
+# Keep BLAS/OpenMP single-threaded so multi-core hosts don't pre-allocate large thread buffers
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("MKL_NUM_THREADS", "1")
+
 from contextlib import asynccontextmanager
 import logging
 

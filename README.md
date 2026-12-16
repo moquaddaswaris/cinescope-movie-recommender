@@ -6,11 +6,13 @@ Cinescope is an AI-powered movie recommendation platform that helps users discov
 
 ## Features
 
-* Live movie title search and autocomplete across the TMDB catalog
+* Live movie title search and autocomplete across the TMDB catalog (1.22M movies locally, or 30,000 popular movies in the compact Render model)
+* Dual model support: full catalog (`recommendation_model.pkl`) and compact 512 MB-RAM-safe (`recommendation_model_lite.pkl`)
 * Content-based movie recommendations using TF-IDF vectorization and cosine nearest neighbors
 * Similarity match percentages, ratings, release years, genres, and overviews
 * Interactive movie detail view with recursive "Find movies like this" exploration
 * Responsive dark cinematic UI built with Next.js, React, TypeScript, and Tailwind CSS
+* Ready for free deployment on Render (backend) and Vercel (frontend)
 
 ---
 
@@ -30,8 +32,10 @@ Movie Recommender/
 │   │   └── train_model.py        # Trains TF-IDF + NearestNeighbors model
 │   ├── tests/
 │   │   └── test_recommender.py   # Recommender smoke tests
-│   ├── data/                     # Raw TMDB dataset (gitignored)
-│   ├── models/                   # Trained recommendation_model.pkl (gitignored)
+│   ├── data/                     # Raw TMDB dataset & processed cache (gitignored)
+│   ├── models/
+│   │   ├── recommendation_model.pkl       # Full 1.22M-movie model (~971 MB, gitignored)
+│   │   └── recommendation_model_lite.pkl  # Compact 30k-movie model (~46 MB, tracked for Render)
 │   ├── .env.example
 │   ├── .gitignore
 │   └── requirements.txt
@@ -53,7 +57,8 @@ Movie Recommender/
 │
 ├── .gitignore
 ├── LICENSE
-└── README.md
+├── README.md
+└── render.yaml                   # Render Blueprint for the FastAPI backend
 ```
 
 ---
@@ -100,17 +105,31 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
-*(Optional — only needed if `models/recommendation_model.pkl` is not present)*:
+### Model Profiles (`full` vs `lite`)
+
+The backend supports two trained model files selectable via `MODEL_PATH` in `backend/.env` (if `MODEL_PATH` is unset, it loads `models/recommendation_model.pkl` when present locally and otherwise falls back to `models/recommendation_model_lite.pkl`):
+
+| Profile | File | Catalog | Disk Size | Tracked in Git | Best For |
+| --- | --- | --- | --- | --- | --- |
+| `full` | `models/recommendation_model.pkl` | 1,224,083 movies | ~971 MB | No (gitignored) | Local machines & high-RAM servers |
+| `lite` | `models/recommendation_model_lite.pkl` | 30,000 popular released movies (`vote_count >= 50`) | ~46 MB | Yes | Free-tier hosting (Render 512 MB RAM) |
+
+*(Optional — rebuild either profile from `backend/data/TMDB_all_movies.csv`)*:
 
 ```bash
-python -m ml.preprocess
-python -m ml.train_model
+# Full model (default)
+python -m ml.preprocess --profile full
+python -m ml.train_model --profile full
+
+# Compact Render-ready model
+python -m ml.preprocess --profile lite
+python -m ml.train_model --profile lite
 ```
 
 Start the FastAPI server (default `http://127.0.0.1:5001`):
 
 ```bash
-uvicorn app.main:app --host 127.0.0.1 --port 5001
+python -m uvicorn app.main:app --host 127.0.0.1 --port 5001
 ```
 
 ### 2. Run the Frontend (`frontend/`)
@@ -125,6 +144,45 @@ npm run dev
 ```
 
 Open `http://localhost:3000` in your browser.
+
+---
+
+## Deployment (Free Tier)
+
+The repository is configured to deploy the **backend on Render (Free)** and the **frontend on Vercel (Hobby/Free)** with no external model storage required (`backend/models/recommendation_model_lite.pkl` is ~46 MB and tracked in Git, while the full `recommendation_model.pkl` stays gitignored).
+
+### 1. Deploy the Backend on Render
+
+1. Push your repository (including `render.yaml` and `backend/models/recommendation_model_lite.pkl`) to GitHub.
+2. In the [Render Dashboard](https://dashboard.render.com/), choose **New → Blueprint** and connect your GitHub repository. Render will automatically read `render.yaml` with:
+   * **Root Directory:** `backend`
+   * **Build Command:** `pip install -r requirements.txt`
+   * **Start Command:** `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+   * **Health Check Path:** `/health`
+   * **Python Version:** `3.11.9`
+   * **Model Path:** `models/recommendation_model_lite.pkl`
+3. When prompted for `CORS_ORIGINS`, temporarily enter `http://localhost:3000` (you will update it with your Vercel URL in step 3).
+4. Once deployed, verify `https://<your-render-service>.onrender.com/health` returns `"model_loaded": true`.
+
+*(Note: Render Free web services spin down after 15 minutes of inactivity, so the first request after sleeping can take ~30–60 seconds to wake up.)*
+
+### 2. Deploy the Frontend on Vercel
+
+1. In [Vercel](https://vercel.com/), import the same GitHub repository.
+2. Set **Root Directory** to `frontend`.
+3. Add the environment variable:
+   * `NEXT_PUBLIC_API_URL` = `https://<your-render-service>.onrender.com` *(no trailing slash)*
+4. Deploy.
+
+### 3. Connect CORS
+
+Go back to your Render service **Environment** settings and update `CORS_ORIGINS` to your deployed Vercel URL (comma-separated if you want both local and production):
+
+```text
+https://<your-app>.vercel.app,http://localhost:3000
+```
+
+Save changes so Render restarts with the updated CORS allowlist.
 
 ---
 
